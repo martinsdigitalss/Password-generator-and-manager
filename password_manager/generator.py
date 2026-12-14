@@ -83,3 +83,60 @@ def generate_password(length=16, use_lower=True, use_upper=True, use_digits=True
 def generate_passwords(count=1, **kwargs):
     """Generate multiple passwords, returning a list of strings."""
     return [generate_password(**kwargs) for _ in range(count)]
+
+
+# --------------------------------------------------------------------------- #
+# Word-like (pronounceable, meaningless) password generation
+# --------------------------------------------------------------------------- #
+
+CONSONANTS = "bcdfghjklmnpqrstvwxyz"
+VOWELS = "aeiou"
+
+
+def _syllable(rng):
+    """Build one pronounceable syllable from consonants and vowels."""
+    pick = rng.choice
+    pattern = pick(["cv", "cvc", "vc", "ccv"])
+    syllable = ""
+    for token in pattern:
+        if token == "c":
+            syllable += pick(CONSONANTS)
+        else:
+            syllable += pick(VOWELS)
+    return syllable
+
+
+def _word(rng, min_syllables=2, max_syllables=3):
+    """Build one meaningless word from random syllables."""
+    count = rng.randint(min_syllables, max_syllables)
+    return "".join(_syllable(rng) for _ in range(count))
+
+
+def generate_word_password(
+    words=3,
+    separator="-",
+    min_syllables=2,
+    max_syllables=3,
+    include_digits=True,
+    include_symbols=False,
+    capitalize=False,
+):
+    """Generate a password from random, meaningless word-like chunks.
+
+    Example: ``vap-lyn-9-dor``. Easier to read and type than random symbols
+    while still providing strong entropy when enough words are used.
+    """
+    rng = secrets.SystemRandom()
+    parts = [_word(rng, min_syllables, max_syllables) for _ in range(words)]
+
+    if capitalize:
+        parts = [part.capitalize() for part in parts]
+
+    password = separator.join(parts)
+
+    if include_digits:
+        password += separator + str(rng.randint(0, 999))
+    if include_symbols:
+        password += separator + rng.choice("!@#$%^&*")
+
+    return password

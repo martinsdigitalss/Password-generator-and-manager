@@ -3,7 +3,7 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from .generator import generate_password
+from .generator import generate_password, generate_word_password
 from .vault import Vault, VaultError
 
 
@@ -38,50 +38,89 @@ class PasswordManagerGUI(tk.Tk):
             row=0, column=1, sticky="w", pady=4
         )
 
+        # Generation mode: random characters vs word-like chunks
+        ttk.Label(frame, text="Mode:").grid(row=1, column=0, sticky="w", pady=4)
+        self.mode_var = tk.StringVar(value="random")
+        mode_frame = ttk.Frame(frame)
+        mode_frame.grid(row=1, column=1, sticky="w", pady=4)
+        ttk.Radiobutton(
+            mode_frame, text="Random chars", variable=self.mode_var, value="random"
+        ).pack(side="left")
+        ttk.Radiobutton(
+            mode_frame, text="Word-like", variable=self.mode_var, value="words"
+        ).pack(side="left", padx=(12, 0))
+
         self.var_lower = tk.BooleanVar(value=True)
         self.var_upper = tk.BooleanVar(value=True)
         self.var_digits = tk.BooleanVar(value=True)
         self.var_symbols = tk.BooleanVar(value=True)
         self.var_ambiguous = tk.BooleanVar(value=False)
+        self.var_capitalize = tk.BooleanVar(value=False)
 
         ttk.Checkbutton(frame, text="Lowercase (a-z)", variable=self.var_lower).grid(
-            row=1, column=0, sticky="w", pady=2
-        )
-        ttk.Checkbutton(frame, text="Uppercase (A-Z)", variable=self.var_upper).grid(
             row=2, column=0, sticky="w", pady=2
         )
-        ttk.Checkbutton(frame, text="Digits (0-9)", variable=self.var_digits).grid(
+        ttk.Checkbutton(frame, text="Uppercase (A-Z)", variable=self.var_upper).grid(
             row=3, column=0, sticky="w", pady=2
         )
-        ttk.Checkbutton(frame, text="Symbols (!@#...)", variable=self.var_symbols).grid(
+        ttk.Checkbutton(frame, text="Digits (0-9)", variable=self.var_digits).grid(
             row=4, column=0, sticky="w", pady=2
+        )
+        ttk.Checkbutton(frame, text="Symbols (!@#...)", variable=self.var_symbols).grid(
+            row=5, column=0, sticky="w", pady=2
         )
         ttk.Checkbutton(
             frame, text="Exclude ambiguous (i l 1 L o 0 O)", variable=self.var_ambiguous
-        ).grid(row=5, column=0, sticky="w", pady=2)
-
-        ttk.Button(frame, text="Generate Password", command=self._on_generate).grid(
-            row=6, column=0, pady=12
+        ).grid(row=6, column=0, sticky="w", pady=2)
+        ttk.Checkbutton(frame, text="Capitalize chunks", variable=self.var_capitalize).grid(
+            row=7, column=0, sticky="w", pady=2
         )
 
-        ttk.Label(frame, text="Password:").grid(row=7, column=0, sticky="w")
+        # Word-mode options
+        ttk.Label(frame, text="Word chunks:").grid(row=8, column=0, sticky="w", pady=2)
+        self.words_var = tk.IntVar(value=3)
+        ttk.Spinbox(frame, from_=1, to=10, textvariable=self.words_var, width=6).grid(
+            row=8, column=1, sticky="w", pady=2
+        )
+        ttk.Label(frame, text="Separator:").grid(row=9, column=0, sticky="w", pady=2)
+        self.separator_var = tk.StringVar(value="-")
+        ttk.Entry(frame, textvariable=self.separator_var, width=6).grid(
+            row=9, column=1, sticky="w", pady=2
+        )
+
+        ttk.Button(frame, text="Generate Password", command=self._on_generate).grid(
+            row=10, column=0, pady=12
+        )
+
+        ttk.Label(frame, text="Password:").grid(row=11, column=0, sticky="w")
         self.password_var = tk.StringVar()
         entry = ttk.Entry(frame, textvariable=self.password_var, width=50, state="readonly")
-        entry.grid(row=7, column=1, sticky="we", pady=4)
-        ttk.Button(frame, text="Copy", command=self._on_copy).grid(row=7, column=2, pady=4)
+        entry.grid(row=11, column=1, sticky="we", pady=4)
+        ttk.Button(frame, text="Copy", command=self._on_copy).grid(row=11, column=2, pady=4)
 
         frame.columnconfigure(1, weight=1)
 
     def _on_generate(self):
         try:
-            password = generate_password(
-                length=self.length_var.get(),
-                use_lower=self.var_lower.get(),
-                use_upper=self.var_upper.get(),
-                use_digits=self.var_digits.get(),
-                use_symbols=self.var_symbols.get(),
-                exclude_ambiguous=self.var_ambiguous.get(),
-            )
+            if self.mode_var.get() == "words":
+                password = generate_word_password(
+                    words=self.words_var.get(),
+                    separator=self.separator_var.get() or "-",
+                    min_syllables=2,
+                    max_syllables=3,
+                    include_digits=self.var_digits.get(),
+                    include_symbols=self.var_symbols.get(),
+                    capitalize=self.var_capitalize.get(),
+                )
+            else:
+                password = generate_password(
+                    length=self.length_var.get(),
+                    use_lower=self.var_lower.get(),
+                    use_upper=self.var_upper.get(),
+                    use_digits=self.var_digits.get(),
+                    use_symbols=self.var_symbols.get(),
+                    exclude_ambiguous=self.var_ambiguous.get(),
+                )
         except ValueError as exc:
             messagebox.showerror("Error", str(exc))
             return

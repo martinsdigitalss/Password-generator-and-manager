@@ -18,8 +18,12 @@ pip install -r requirements.txt
 ## Usage (CLI)
 
 ```bash
-# Generate a password
+# Generate a password (random characters — default)
 python -m password_manager generate --length 20
+
+# Generate a word-like, meaningless password (easier to read/type)
+python -m password_manager generate --mode words --words 3 --separator -
+# Example output: nodto-ppepubve-lvugu
 
 # Generate without symbols
 python -m password_manager generate --length 16 --no-symbols

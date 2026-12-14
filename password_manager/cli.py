@@ -4,7 +4,7 @@ import argparse
 import getpass
 import sys
 
-from .generator import generate_password
+from .generator import generate_password, generate_word_password
 from .vault import Vault, VaultError
 
 
@@ -18,14 +18,25 @@ def _ask_password(prompt="Enter password (leave blank to generate one): "):
 
 def cmd_generate(args):
     try:
-        password = generate_password(
-            length=args.length,
-            use_lower=not args.no_lower,
-            use_upper=not args.no_upper,
-            use_digits=not args.no_digits,
-            use_symbols=not args.no_symbols,
-            exclude_ambiguous=args.exclude_ambiguous,
-        )
+        if args.mode == "words":
+            password = generate_word_password(
+                words=args.words,
+                separator=args.separator,
+                min_syllables=args.min_syllables,
+                max_syllables=args.max_syllables,
+                include_digits=not args.no_digits,
+                include_symbols=not args.no_symbols,
+                capitalize=args.capitalize,
+            )
+        else:
+            password = generate_password(
+                length=args.length,
+                use_lower=not args.no_lower,
+                use_upper=not args.no_upper,
+                use_digits=not args.no_digits,
+                use_symbols=not args.no_symbols,
+                exclude_ambiguous=args.exclude_ambiguous,
+            )
     except ValueError as exc:
         print("Error: {}".format(exc), file=sys.stderr)
         return 1
@@ -39,13 +50,24 @@ def cmd_save(args):
 
     password = args.password
     if not password:
-        generated = generate_password(
-            length=args.length,
-            use_lower=not args.no_lower,
-            use_upper=not args.no_upper,
-            use_digits=not args.no_digits,
-            use_symbols=not args.no_symbols,
-        )
+        if args.mode == "words":
+            generated = generate_word_password(
+                words=args.words,
+                separator=args.separator,
+                min_syllables=args.min_syllables,
+                max_syllables=args.max_syllables,
+                include_digits=not args.no_digits,
+                include_symbols=not args.no_symbols,
+                capitalize=args.capitalize,
+            )
+        else:
+            generated = generate_password(
+                length=args.length,
+                use_lower=not args.no_lower,
+                use_upper=not args.no_upper,
+                use_digits=not args.no_digits,
+                use_symbols=not args.no_symbols,
+            )
         print("Generated password: {}".format(generated))
         use_generated = input("Use this generated password? (y/N): ").strip().lower()
         password = generated if use_generated == "y" else _ask_password("Enter password: ")
@@ -126,23 +148,47 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_gen = sub.add_parser("generate", help="Generate a strong password.")
-    p_gen.add_argument("--length", type=int, default=16, help="Password length.")
+    p_gen.add_argument(
+        "--mode",
+        choices=["random", "words"],
+        default="random",
+        help="Generation mode: random characters or word-like chunks (default: random).",
+    )
+    p_gen.add_argument("--length", type=int, default=16, help="Password length (random mode).")
     p_gen.add_argument("--no-lower", action="store_true", help="Exclude lowercase letters.")
     p_gen.add_argument("--no-upper", action="store_true", help="Exclude uppercase letters.")
     p_gen.add_argument("--no-digits", action="store_true", help="Exclude digits.")
     p_gen.add_argument("--no-symbols", action="store_true", help="Exclude symbols.")
     p_gen.add_argument("--exclude-ambiguous", action="store_true", help="Exclude look-alike chars (i l 1 L o 0 O).")
+    # word-mode options
+    p_gen.add_argument("--words", type=int, default=3, help="Number of word chunks (words mode).")
+    p_gen.add_argument("--separator", default="-", help="Separator between chunks (words mode).")
+    p_gen.add_argument("--min-syllables", type=int, default=2, help="Min syllables per word (words mode).")
+    p_gen.add_argument("--max-syllables", type=int, default=3, help="Max syllables per word (words mode).")
+    p_gen.add_argument("--capitalize", action="store_true", help="Capitalize each chunk (words mode).")
     p_gen.set_defaults(func=cmd_generate)
 
     p_save = sub.add_parser("save", help="Save a service password to the vault.")
     p_save.add_argument("--service", required=True, help="Service name (e.g. github).")
     p_save.add_argument("--user", default="", help="Username/email for the service.")
     p_save.add_argument("--password", default="", help="Password to store (prompted if omitted).")
-    p_save.add_argument("--length", type=int, default=16, help="Length if generating a password.")
+    p_save.add_argument(
+        "--mode",
+        choices=["random", "words"],
+        default="random",
+        help="Generation mode: random characters or word-like chunks (default: random).",
+    )
+    p_save.add_argument("--length", type=int, default=16, help="Length if generating a password (random mode).")
     p_save.add_argument("--no-lower", action="store_true")
     p_save.add_argument("--no-upper", action="store_true")
     p_save.add_argument("--no-digits", action="store_true")
     p_save.add_argument("--no-symbols", action="store_true")
+    # word-mode options
+    p_save.add_argument("--words", type=int, default=3, help="Number of word chunks (words mode).")
+    p_save.add_argument("--separator", default="-", help="Separator between chunks (words mode).")
+    p_save.add_argument("--min-syllables", type=int, default=2, help="Min syllables per word (words mode).")
+    p_save.add_argument("--max-syllables", type=int, default=3, help="Max syllables per word (words mode).")
+    p_save.add_argument("--capitalize", action="store_true", help="Capitalize each chunk (words mode).")
     p_save.set_defaults(func=cmd_save)
 
     p_get = sub.add_parser("get", help="Retrieve a stored password.")
